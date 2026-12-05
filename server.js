@@ -3,6 +3,9 @@ const path = require("path");
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
 
 let monitor = { username: null, running: false, lastChecked: null, lastHttp: null,
   state: "Not monitoring", startedAt: null, recoveredAt: null, note: "No username added yet." };
