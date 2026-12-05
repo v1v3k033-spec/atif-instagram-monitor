@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instagram Availability Monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#eef2ff;font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:18px}
+.card{width:min(100%,520px);background:#151d33;border:1px solid #2c3858;border-radius:20px;padding:24px;box-shadow:0 20px 60px #0005}
+h1{font-size:24px;margin:0 0 8px}.sub{color:#aab6d3;line-height:1.5;font-size:14px}
+label{display:block;margin:22px 0 8px;color:#cbd5ee;font-size:14px}
+input{width:100%;padding:14px;border-radius:11px;border:1px solid #465579;background:#0d1427;color:white;font-size:16px}
+.row{display:flex;gap:10px;margin-top:12px}button{flex:1;padding:13px;border:0;border-radius:11px;font-weight:700;font-size:15px;cursor:pointer}
+#start{background:#8b9cff;color:#11182d}#stop{background:#303c5c;color:white}
+.panel{margin-top:20px;padding:16px;background:#0d1427;border-radius:13px;border:1px solid #2c3858}
+.state{font-size:18px;font-weight:700;margin-bottom:8px}.muted{color:#aab6d3;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.warning{margin-top:18px;padding:13px;border-radius:11px;background:#3a2d17;color:#ffe2a6;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body><main class="card">
+<h1>Instagram Monitor</h1>
+<div class="sub">Check whether one public Instagram profile URL becomes reachable. No Instagram password or Gmail needed.</div>
+<label for="username">Instagram username</label>
+<input id="username" placeholder="e.g. username (without @)" maxlength="30">
+<div class="row"><button id="start">Start monitoring</button><button id="stop">Stop</button></div>
+<section class="panel">
+<div class="state" id="state">Not monitoring</div>
+<div class="muted" id="details">Add a username and press Start.</div><div class="state" id="elapsed" style="font-size:15px;margin-top:12px">Time taken: —</div>
+</section>
+<div class="warning"><b>Important:</b> This cannot see Instagram's private suspension, appeal, or account-recovery status. A reachable profile page is only a clue, not proof of recovery. Instagram may block or rate-limit checks. Keep this website open; free hosting may sleep and pause checks.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function duration(ms){
+  if(ms<0) ms=0;
+  const total=Math.floor(ms/1000), days=Math.floor(total/86400),
+    hours=Math.floor((total%86400)/3600), mins=Math.floor((total%3600)/60), secs=total%60;
+  return `${days?days+"d ":""}${hours}h ${mins}m ${secs}s`;
+}
+function show(d){
+  $("state").textContent=d.state||"Unknown";
+  $("details").innerHTML=`Username: <b>@${d.username||"—"}</b><br>Running: ${d.running?"Yes":"No"}<br>Monitoring started: ${d.startedAt?new Date(d.startedAt).toLocaleString():"—"}<br>First reachable check: ${d.recoveredAt?new Date(d.recoveredAt).toLocaleString():"Not detected"}<br>Last check: ${d.lastChecked?new Date(d.lastChecked).toLocaleString():"—"}<br>HTTP result: ${d.lastHttp??"—"}<br>${d.note||""}`;
+  if(d.startedAt){
+    const end=d.recoveredAt?new Date(d.recoveredAt).getTime():Date.now();
+    $("elapsed").textContent=d.recoveredAt
+      ? "Time until first reachable check: "+duration(end-new Date(d.startedAt).getTime())
+      : "Elapsed monitoring time: "+duration(end-new Date(d.startedAt).getTime())+" (not detected yet)";
+  } else $("elapsed").textContent="Time taken: —";
+}
+async function api(url,body){
+ const r=await fetch(url,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+ const d=await r.json(); if(!r.ok) throw new Error(d.error||"Request failed"); return d;
+}
+$("start").onclick=async()=>{try{show(await api("/api/start",{username:$("username").value}));}catch(e){alert(e.message)}};
+$("stop").onclick=async()=>{try{show(await api("/api/stop",{}));}catch(e){alert(e.message)}};
+async function refresh(){try{show(await api("/api/status"));}catch(e){}}
+refresh(); setInterval(refresh,5000);
+</script></body></html>
